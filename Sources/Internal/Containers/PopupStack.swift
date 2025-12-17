@@ -10,6 +10,9 @@
 
 
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @MainActor public class PopupStack: ObservableObject {
     let id: PopupStackID
@@ -72,8 +75,28 @@ private extension PopupStack {
         await priority.reshuffled(newPopups)
     }
     func updatePopups(_ newPopups: [AnyPopup]) async {
+        let hadPopups = !popups.isEmpty
         popups = newPopups
+
+        // When a new popup is presented, make the popup window the key window (to support keyboard input)
+        #if os(iOS)
+        if !hadPopups && !newPopups.isEmpty {
+            makePopupWindowKey()
+        }
+        #endif
     }
+
+    #if os(iOS)
+    private func makePopupWindowKey() {
+        for window in UIApplication.shared.windows {
+            if window.windowScene?.delegate is PopupSceneDelegate {
+                window.makeKey()
+                return
+            }
+        }
+    }
+    #endif
+
     func updatePriority(_ newPriority: StackPriority, _ oldPopupsCount: Int) async {
         let delayDuration = oldPopupsCount > popups.count ? Animation.duration : 0
         await Task.sleep(seconds: delayDuration)
