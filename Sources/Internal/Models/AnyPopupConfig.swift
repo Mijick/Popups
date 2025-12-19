@@ -26,6 +26,27 @@ struct AnyPopupConfig: LocalConfig, Sendable { init() {}
     var isTapOutsideToDismissEnabled: Bool = false
     var isDragGestureEnabled: Bool = false
     var dragGestureAreaSize: CGFloat = 0
+
+    // MARK: Anchored-specific
+    var anchorID: String? = nil  // ID for AnchorRegistry lookup
+    var anchorFrame: CGRect? = nil  // Static anchor frame (alternative to anchorID)
+    /// Returns the anchor frame - uses static frame if set, otherwise fetches from registry
+    func getAnchorFrame() -> CGRect {
+        if let staticFrame = anchorFrame {
+            return staticFrame
+        } else if let anchorID = anchorID {
+            return AnchorRegistry.frame(forKey: anchorID)
+        }
+        return .zero
+    }
+    var originAnchor: PopupAnchorPoint = .bottom
+    var popupAnchor: PopupAnchorPoint = .top
+    var anchorOffset: CGPoint = .zero
+    var tapOutsideBehavior: TapOutsideBehavior = .dismiss
+    // MARK: Transition
+    var transition: AnyTransition? = nil
+    var edgePadding: CGFloat = 16
+    var constrainedEdges: Edge.Set = .horizontal
 }
 
 // MARK: Initialize
@@ -42,5 +63,15 @@ extension AnyPopupConfig {
         self.isTapOutsideToDismissEnabled = config.isTapOutsideToDismissEnabled
         self.isDragGestureEnabled = config.isDragGestureEnabled
         self.dragGestureAreaSize = config.dragGestureAreaSize
+
+        // Anchored-specific properties
+        if let anchoredConfig = config as? LocalConfigAnchored {
+            self.originAnchor = anchoredConfig.originAnchor
+            self.popupAnchor = anchoredConfig.popupAnchor
+            self.anchorOffset = anchoredConfig.offset
+            self.tapOutsideBehavior = anchoredConfig.tapOutsideBehavior
+            self.edgePadding = anchoredConfig.edgePadding
+            self.constrainedEdges = anchoredConfig.constrainedEdges
+        }
     }
 }

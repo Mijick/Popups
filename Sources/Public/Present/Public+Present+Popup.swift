@@ -29,10 +29,77 @@ public extension Popup {
      ``SwiftUICore/View/dismissPopup(_:popupStackID:)-9mkd5``,
      ``SwiftUICore/View/dismissAllPopups(popupStackID:)``
      should be called with the same **popupStackID** as the one used here.
-     
+
      - Warning: To present multiple popups of the same type, set a unique identifier using the method ``Popup/setCustomID(_:)``.
      */
     @MainActor func present(popupStackID: PopupStackID = .shared) async { await PopupStack.fetch(id: popupStackID)?.modify(.insertPopup(.init(self))) }
+}
+
+// MARK: Anchored Popup Present
+public extension AnchoredPopup {
+    /**
+     Presents the anchored popup positioned relative to a tracked anchor view.
+
+     Use this with `.trackAnchor(_:)` modifier to track the source view's frame.
+
+     - Parameters:
+        - anchorID: The ID used in `.trackAnchor(_:)` on the source view.
+        - customID: Optional custom identifier for the popup (for dismiss management). Defaults to anchorID.
+        - popupStackID: The identifier registered in one of the application windows.
+
+     ## Usage
+     ```swift
+     // Track the button
+     Button("Pen") { ... }
+         .trackAnchor("pen")
+
+     // Present popup anchored to it
+     MyPopup().present(anchoredTo: "pen")
+
+     // With custom ID for dismiss management
+     MyPopup().present(anchoredTo: "pen", customID: "penPopup")
+     ```
+     */
+    @MainActor func present(
+        anchoredTo anchorID: String,
+        customID: String? = nil,
+        popupStackID: PopupStackID = .shared
+    ) async {
+        var popup = await AnyPopup(self)
+        // Use customID if provided, otherwise default to anchorID
+        popup = await popup.updatedID(customID ?? anchorID)
+        popup = popup.updatedAnchorID(anchorID)
+        await PopupStack.fetch(id: popupStackID)?.modify(.insertPopup(popup))
+        makePopupWindowKey()
+    }
+
+    /**
+     Presents the anchored popup positioned relative to a static anchor frame.
+
+     Use this for dynamic scenarios where you have a computed frame (e.g., list items).
+
+     - Parameters:
+        - anchorFrame: The frame of the anchor view in global coordinates.
+        - customID: Optional custom identifier for the popup (for dismiss management).
+        - popupStackID: The identifier registered in one of the application windows.
+
+     ## Usage
+     ```swift
+     MyPopup().present(anchoredTo: buttonFrame, customID: "menu")
+     ```
+     */
+    @MainActor func present(
+        anchoredTo anchorFrame: CGRect,
+        customID: String? = nil,
+        popupStackID: PopupStackID = .shared
+    ) async {
+        var popup = await AnyPopup(self)
+        if let customID = customID {
+            popup = await popup.updatedID(customID)
+        }
+        popup = popup.updatedAnchorFrame(anchorFrame)
+        await PopupStack.fetch(id: popupStackID)?.modify(.insertPopup(popup))
+    }
 }
 
 // MARK: Configure Popup
