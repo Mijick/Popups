@@ -70,6 +70,7 @@ private extension PopupView {
             .zIndex(stack.priority.overlay)
             .animation(.linear, value: stack.popups)
             .onTapGesture(perform: onTap)
+            .allowsHitTesting(tapOutsideClosesPopup)
     }
     func createTopPopupStackView() -> some View {
         PopupVerticalStackView(viewModel: topStackViewModel).zIndex(stack.priority.top)

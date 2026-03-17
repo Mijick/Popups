@@ -119,9 +119,7 @@ private extension Window {
     }
     @available(iOS 18, *)
     func point_iOS18(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard let view = rootViewController?.view else { return false }
-        let hit = hitTestHelper(point, with: event, view: subviews.count > 1 ? self : view)
-        return hit != nil
+        hitTest_iOS18(point, with: event) != nil
     }
     func point_iOS17(inside point: CGPoint, with event: UIEvent?) -> Bool {
         super.point(inside: point, with: event)
@@ -133,23 +131,52 @@ private extension Window {
     @available(iOS 26, *)
     func hitTest_iOS26(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let rootView = self.rootViewController?.view else { return nil }
-        guard let isDismissParameterEmpty = PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled else { return nil }
+        guard PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled != nil else { return nil }
         
         let pointInRootView = self.convert(point, to: rootView)
         let hitView = rootView.hitTest(pointInRootView, with: event)
         let isTapOutsideToDismissEnabled = PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled ?? false
         
-        if hitView == rootView || hitView == nil { return isTapOutsideToDismissEnabled ? rootView : hitView }
-        return hitView
+        if hitView == rootView || hitView == nil { return isTapOutsideToDismissEnabled ? rootView : nil }
+        if isTapOutsideToDismissEnabled { return hitView }
+
+        return hasGestureRecognizer(hitView!, stopAt: rootView) ? hitView : nil
     }
   
     @available(iOS 18, *)
-        func hitTest_iOS18(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-            super.hitTest(point, with: event)
-        }
+    func hitTest_iOS18(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let rootView = self.rootViewController?.view else { return nil }
+        guard PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled != nil else { return nil }
+
+        let pointInRootView = self.convert(point, to: rootView)
+        let hitView = rootView.hitTest(pointInRootView, with: event)
+        let isTapOutsideToDismissEnabled = PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled ?? false
+
+        if hitView == rootView || hitView == nil { return isTapOutsideToDismissEnabled ? rootView : nil }
+        if isTapOutsideToDismissEnabled { return hitView }
+
+        return hasGestureRecognizer(hitView!, stopAt: rootView) ? hitView : nil
+    }
     func hitTest_iOS17(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event) else { return nil }
-        return rootViewController?.view == hit ? nil : hit
+        if rootViewController?.view == hit { return nil }
+
+        let isTapOutsideToDismissEnabled = PopupStackContainer.stacks.first?.popups.last?.config.isTapOutsideToDismissEnabled ?? false
+        if isTapOutsideToDismissEnabled { return hit }
+
+        return hasGestureRecognizer(hit, stopAt: rootViewController?.view) ? hit : nil
+    }
+}
+
+// MARK: Gesture Recognizer Check
+private extension Window {
+    func hasGestureRecognizer(_ view: UIView, stopAt root: UIView?) -> Bool {
+        var current: UIView? = view
+        while let v = current, v !== root {
+            if let recognizers = v.gestureRecognizers, !recognizers.isEmpty { return true }
+            current = v.superview
+        }
+        return false
     }
 }
 
